@@ -145,7 +145,6 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyQBoqXBpcm_ojnOK_7nVDQ
    Tiap tempat punya daftar "items" (menu). Tiap menu bisa punya "groups" (pilihan).
    join:true → nama pilihan digabung ke nama menu, mis. "Mie Goreng". */
 const PEDAS = {key:'pedas', label:'Level pedas', choices:['Normal','Sedang','Pedas']};
-const MASAK = {key:'masak', label:'Goreng / Rebus', choices:['Goreng','Rebus']};
 const MENUS = {
   padang: { label:'Nasi Padang Sinar Tanjung', sub:'Pilih lauk', items:[
     {key:'padang', label:'Nasi Padang', groups:[
@@ -165,18 +164,8 @@ const MENUS = {
     {key:'pecel', label:'Pecel Lele', groups:[
       {key:'lauk', label:'Lauk', choices:['Ayam','Lele']},
       {key:'pendamping', label:'Pendamping', choices:['Tahu','Tempe']},
-      {key:'nasi', label:'Nasi', choices:['Nasi Uduk','Nasi Biasa']}
+      {key:'nasi', label:'Nasi', choices:['Nasi Biasa']}
     ]}
-  ]},
-  mamo: { label:'Nasi Goreng Mamo (Chinese Food)', sub:'Nasi, mie, bihun, kwetiau, lauk', items:[
-    {key:'capcai', label:'Capcai', groups:[]},
-    {key:'saptahu', label:'Sapo Tahu', groups:[]},
-    {key:'muntahu', label:'Mun Tahu', groups:[]},
-    {key:'fuyunghai', label:'Fuyunghai', groups:[]},
-    {key:'nasgor', label:'Nasi Goreng', groups:[]},
-    {key:'mie', label:'Mie', join:true, groups:[MASAK]},
-    {key:'bihun', label:'Bihun', join:true, groups:[MASAK]},
-    {key:'kwetiau', label:'Kwetiau', join:true, groups:[MASAK]}
   ]},
   sate: { label:'Sate Ayam Patra', sub:'Porsi & catatan', items:[
     {key:'sate', label:'Sate Ayam', groups:[]}
@@ -252,7 +241,8 @@ function defaultOpts(vk, ik){
   const it=v.items.find(i=>i.key===ik) || v.items[0];
   const o={_item:it.key}; it.groups.forEach(g=>o[g.key]=g.choices[0]); return o;
 }
-const optVal = (r,g) => r.opts?.[g.key] ?? g.choices[0];
+// Pilihan yang sudah dihapus dari menu (mis. Nasi Uduk) otomatis jatuh ke pilihan pertama
+const optVal = (r,g) => g.choices.includes(r.opts?.[g.key]) ? r.opts[g.key] : g.choices[0];
 function rows(){
   const reset = sessPend && sessPend.reset;
   const out = srv.rows.filter(r=>!delSet.has(r.id)).map(r=>{
@@ -278,6 +268,8 @@ function apply(res, id, isPost){
   srv = { session:res.session||null, rows:res.rows||[] };
   const lg = srv.session && LEGACY[srv.session.menu];
   if(lg){ srv.session={...srv.session, menu:lg[0]}; srv.rows=srv.rows.map(r=>r.opts?._item?r:{...r, opts:{...r.opts, _item:lg[1]}}); }
+  // Tempat makan yang sudah dihapus (mis. Mamo) → anggap belum pilih menu, supaya halaman tidak error
+  if(srv.session && srv.session.menu && !MENUS[srv.session.menu]) srv.session={...srv.session, menu:null};
   loaded = true; syncErr = false;
   renderAll();
 }
