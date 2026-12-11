@@ -82,6 +82,24 @@
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;
     padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
   .toast.show{opacity:1}
+  /* FamilyMart (mode mix) */
+  .cart{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+  .cl{display:grid;grid-template-columns:minmax(0,130px) auto 1fr auto;grid-template-areas:"n n n d" "p q . .";
+    gap:6px 8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 6px 8px 10px}
+  .cl .cn{grid-area:n} .cl .cp{grid-area:p} .cl .qty{grid-area:q} .cl .del{grid-area:d}
+  .cl span.cn{font-size:14px;font-weight:600}
+  .cl input.cn,.cl input.cp{padding:7px 8px;font-size:14px}
+  .cl input.cp{text-align:right}
+  .qty.sm button{width:30px;height:32px;font-size:16px}
+  .qty.sm span{min-width:24px}
+  .cadd{width:100%;padding:11px 12px;border:1.5px dashed var(--accent);border-radius:10px;background:#fff;
+    color:var(--accent);font:inherit;font-weight:600}
+  .budget{display:flex;justify-content:space-between;font-size:13px;margin-top:10px}
+  .budget.over{color:var(--danger)}
+  .bbar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:4px}
+  .bbar i{display:block;height:100%;background:var(--ok)}
+  .bbar.over i{background:var(--danger)}
+  .warn{background:#fbe9e6;color:var(--danger);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -109,7 +127,7 @@
   <section class="card">
     <h2>Menu Hari Ini <span style="text-transform:none;letter-spacing:0">— satu tempat makan untuk semua</span></h2>
     <div class="menus" id="menus"></div>
-    <div class="grid2" style="margin-top:6px">
+    <div class="grid2" style="margin-top:6px" id="hargaWrap">
       <div><label for="harga">Harga per porsi (opsional)</label><input type="number" id="harga" inputmode="numeric" placeholder="Rp"></div>
     </div>
   </section>
@@ -145,6 +163,28 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyQBoqXBpcm_ojnOK_7nVDQ
    Tiap tempat punya daftar "items" (menu). Tiap menu bisa punya "groups" (pilihan).
    join:true → nama pilihan digabung ke nama menu, mis. "Mie Goreng". */
 const PEDAS = {key:'pedas', label:'Level pedas', choices:['Normal','Sedang','Pedas']};
+/* FamilyMart: tiap orang boleh mix beberapa item, maks budget per orang.
+   Format: ['Kategori', [['Nama item', harga], ...]]. Harga 0 = belum diketahui,
+   nanti diisi manual di form. Harga di sini estimasi beli langsung di toko — silakan diperbarui. */
+const FAMIMA = [
+  ['Paket Nasi & Bento', [['Bento Set A (Egg Ball + Egg Roll)',18000],['Bento Set B (Shrimp Roll + Egg Roll)',18000],
+    ['Bento Set C (Ebi Furai + Egg Roll)',19000],['Chicken Katsu Set',22000],['Big Bento',0],['Paket Nasi Crispy Chicken',0],['Onigiri',0]]],
+  ['Lauk Satuan (tanpa nasi)', [['Egg Roll (3 pcs)',16500],['Egg Ball (3 pcs)',17500],['Shrimp Roll (3 pcs)',17500],
+    ['Ebi Furai (3 pcs)',19000],['Chicken Katsu (1 pcs)',21000],['Crispy Chicken',0]]],
+  ['Camilan Hangat', [['Oden',0],['Tteokbokki',0],['Korean Corn Sausage',0],['Korean Corn Mozza',0],['Sosis Guling-Guling',0],
+    ['Siomay',0],['Bakpao',0],['Roti Goreng Baso Sapi',0],['Ubi Bakar Madu',0],['Ubi Bakar Cheeselembu',0]]],
+  ['Roti & Sandwich', [['Burger',0],['Panini',0],['Brioche',0],['Chicken Katsu Sandwich',0],['Fruit Sandwich',0]]],
+  ['Dessert', [['Japanese Roll Cake',0],['Double Choux',0],['Strawberry Short Cake',0],['Milk Pudding Caramel',0],
+    ['Mocha Queen Cake',0],['Fami Ice (cone/cup/sundae)',0]]],
+  ['Kopi', [['Kopi Susu Keluarga (Regular)',16000],['Kopi Susu Keluarga (Large)',19000],['Dolce Latte',16000],['Caffe Latte',0],
+    ['Vanilla Latte',0],['Creamy Hazelnut Latte',0],['Caramel Macchiato',0],['Sea Salt Black Latte',0],['Americano',16000],
+    ['Orange Americano',16000],['Peach Americano',16000],['Cranberry Americano',16000],['Tamarind Coffee',16000]]],
+  ['Non-Kopi', [['Matcha Latte',0],['Premium Chocolate',0],['Peppermint Chocolate',16000],['Peppermint Chocolate Seasalt',18000],
+    ['Brown Sugar Fresh Milk',0],['Ice Cendol',0],['Kacang Hijau',0],['Ketan Hitam',0]]],
+  ['Teh & Yakult', [['Ice Tea',0],['Honey Yuzu',0],['Peach Tea',0],['Mango Tea',0],['Lemon Tea',0],
+    ['Lemon Yakult',17000],['Lychee Yakult',17000],['Green Tea Yakult',17000]]],
+  ['Tambahan', [['Ice Tea add-on (paket bento)',3000],['Topping (bubble / coffee jelly / cendol jelly)',3000],['Extra sirup',3000]]]
+];
 const MENUS = {
   padang: { label:'Nasi Padang Sinar Tanjung', sub:'Pilih lauk', items:[
     {key:'padang', label:'Nasi Padang', groups:[
@@ -169,7 +209,9 @@ const MENUS = {
   ]},
   sate: { label:'Sate Ayam Patra', sub:'Porsi & catatan', items:[
     {key:'sate', label:'Sate Ayam', groups:[]}
-  ]}
+  ]},
+  famima: { label:'FamilyMart', sub:'Mix bebas · maks Rp25rb/orang', mix:true, budget:25000,
+    items:[{key:'mix', label:'FamilyMart', groups:[]}], catalog:FAMIMA }
 };
 // Data lama (versi sebelumnya) → tempat & menu baru
 const LEGACY = { nasgor:['rono','nasgor'], pecel:['rono','pecel'] };
@@ -252,8 +294,14 @@ function rows(){
   for(const [id,p] of pend) if(!delSet.has(id) && !srv.rows.some(r=>r.id===id)) out.push(p.row);
   return out;
 }
+/* Mode mix (FamilyMart): keranjang disimpan sebagai teks JSON di opts.cart → [{n:nama, p:harga, q:jumlah, c:1 jika item lain}] */
+const isMix = vk => !!MENUS[vk]?.mix;
+const cartOf = r => { try{ const a=JSON.parse(r?.opts?.cart||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
+const cartTotal = r => cartOf(r).reduce((a,l)=>a+(+l.p||0)*(+l.q||1),0);
+const lineTxt = l => (l.n||'Item lain')+((+l.q||1)>1?' ×'+l.q:'');
 function detail(row, vk=session().menu){
   const v=MENUS[vk]; if(!v) return '-';
+  if(v.mix){ const c=cartOf(row); return c.length ? c.map(lineTxt).join(', ') : '-'; }
   const it=itemOf(vk,row.opts), vals=it.groups.map(g=>optVal(row,g));
   if(!vals.length) return it.label;
   if(it.join) return it.label+' '+vals.join(' ');
@@ -370,9 +418,35 @@ function renderMenus(){
 function renderSessionInputs(){
   const s=session();
   $('tgl').value=curDate;
+  $('hargaWrap').style.display = isMix(s.menu) ? 'none' : '';
   for(const k of ['pemesan','ket','harga']){ const el=$(k); if(document.activeElement!==el) el.value=s[k]??''; }
 }
+function budgetHTML(r,vk){
+  const b=MENUS[vk].budget, t=cartTotal(r), over=t>b, miss=cartOf(r).some(l=>!(+l.p));
+  return `<div class="budget ${over?'over':''}"><span>Total <b>${rupiah(t)}</b> / ${rupiah(b)}</span><span>${over?'Lebih '+rupiah(t-b):'Sisa '+rupiah(b-t)}</span></div>
+    <div class="bbar ${over?'over':''}"><i style="width:${Math.min(100,t/b*100)}%"></i></div>
+    ${miss?'<div class="hint">Ada item yang harganya belum diisi.</div>':''}`;
+}
+function catalogOptions(vk){
+  return '<option value="">+ Tambah item…</option>' +
+    MENUS[vk].catalog.map(([cat,its],ci)=>`<optgroup label="${esc(cat)}">${its.map(([n,p],ii)=>
+      `<option value="${ci}-${ii}">${esc(n)}${p?' — '+rupiah(p):''}</option>`).join('')}</optgroup>`).join('') +
+    '<optgroup label="Lainnya"><option value="x">Item lain (tulis sendiri)</option></optgroup>';
+}
+function mixHTML(r,vk){
+  const c=cartOf(r);
+  return `<div class="grp">
+    <div class="lbl">Pilih item (boleh mix, maks ${rupiah(MENUS[vk].budget)})</div>
+    <div class="cart">${c.map((l,j)=>`<div class="cl">
+      ${l.c?`<input type="text" class="cn" data-cn="${j}" value="${esc(l.n)}" placeholder="Nama item" autocomplete="off">`:`<span class="cn">${esc(l.n)}</span>`}
+      <input type="number" class="cp" data-cp="${j}" value="${+l.p||''}" placeholder="Harga" inputmode="numeric">
+      <div class="qty sm"><button data-cq="-1" data-j="${j}">−</button><span>${+l.q||1}</span><button data-cq="1" data-j="${j}">+</button></div>
+      <button class="del" data-cdel="${j}" aria-label="Hapus item">×</button></div>`).join('')}</div>
+    <select class="cadd" data-cadd>${catalogOptions(vk)}</select>
+    <div class="bwrap">${budgetHTML(r,vk)}</div></div>`;
+}
 function optsHTML(r,vk){
+  if(isMix(vk)) return mixHTML(r,vk);
   const v=MENUS[vk], it=itemOf(vk,r.opts); let h='';
   if(v.items.length>1) h+=`<div class="grp"><div class="lbl">Menu</div>
     <div class="seg">${v.items.map(i=>`<button data-item="${i.key}" class="${i.key===it.key?'on':''}">${esc(i.label)}</button>`).join('')}</div></div>`;
@@ -384,7 +458,7 @@ function optsHTML(r,vk){
 }
 function rowHTML(r,i,vk){
   return `
-    <div class="row ${pend.has(r.id)?'unsaved':''}" data-id="${esc(r.id)}" data-item="${itemOf(vk,r.opts).key}">
+    <div class="row ${pend.has(r.id)?'unsaved':''}" data-id="${esc(r.id)}" data-item="${itemOf(vk,r.opts).key}" data-cart="${esc(r.opts?.cart||'')}">
       <div class="row-head">
         <div class="no">${i+1}</div>
         <input type="text" data-f="nama" value="${esc(r.nama)}" placeholder="Nama" autocomplete="off">
@@ -394,8 +468,8 @@ function rowHTML(r,i,vk){
       <div class="row-foot">
         <div class="note"><div class="lbl">Catatan</div>
           <input type="text" data-f="note" value="${esc(r.note)}" placeholder="mis. tanpa sambal" autocomplete="off"></div>
-        <div><div class="lbl">Porsi</div>
-          <div class="qty"><button data-act="minus">−</button><span>${r.qty}</span><button data-act="plus">+</button></div></div>
+        ${isMix(vk)?'':`<div><div class="lbl">Porsi</div>
+          <div class="qty rq"><button data-act="minus">−</button><span>${r.qty}</span><button data-act="plus">+</button></div></div>`}
       </div>
     </div>`;
 }
@@ -413,7 +487,13 @@ function patchRow(el,r,i){
     const grp=it.groups.find(x=>x.key===b.dataset.g);
     if(grp) b.classList.toggle('on', optVal(r,grp)===b.dataset.c);
   });
-  el.querySelector('.qty span').textContent=r.qty;
+  if(isMix(vk)){
+    const cs=r.opts?.cart||'', ae=document.activeElement, opts=el.querySelector('.opts');
+    const typing = ae && ae.tagName==='INPUT' && opts.contains(ae);   // jangan ganggu yang sedang mengetik harga
+    if(el.dataset.cart!==cs && !typing){ opts.innerHTML=optsHTML(r,vk); el.dataset.cart=cs; }
+    else { const bw=el.querySelector('.bwrap'); if(bw) bw.innerHTML=budgetHTML(r,vk); }
+  }
+  const q=el.querySelector('.rq span'); if(q) q.textContent=r.qty;
 }
 function renderRows(){
   const box=$('rows'), menu=session().menu, list=rows();
@@ -437,6 +517,15 @@ function renderRows(){
 }
 function computeRekap(){
   const menu=session().menu, v=MENUS[menu], list=rows().filter(r=>r.nama.trim());
+  if(v?.mix){
+    const agg={}, over=[]; let rp=0;
+    list.forEach(r=>{
+      const t=cartTotal(r); rp+=t; if(t>v.budget) over.push(r.nama);
+      cartOf(r).forEach(l=>{ const k=l.n||'Item lain', q=+l.q||1;
+        agg[k]=agg[k]||{q:0,rp:0}; agg[k].q+=q; agg[k].rp+=(+l.p||0)*q; });
+    });
+    return {mix:true, total:list.length, items:[], showRekap:false, list, agg, rp, over};
+  }
   const q=r=>(+r.qty||0);
   const total=list.reduce((a,r)=>a+q(r),0);
   // Per menu (item), lalu per pilihan
@@ -455,6 +544,15 @@ const cLabel = (it,k) => it.join ? it.label+' '+k : k;
 function renderRekap(){
   const box=$('rekap'), s=session();
   if(!s.menu){ box.innerHTML='<div class="empty">—</div>'; return; }
+  if(isMix(s.menu)){
+    const m=MENUS[s.menu], R=computeRekap(), ent=Object.entries(R.agg);
+    let html=`<div class="rekap-total"><div>${esc(m.label)}<br><span style="color:var(--muted);font-size:13px">${R.list.length} orang · maks ${rupiah(m.budget)}/orang</span></div>
+      <div style="text-align:right"><b>${rupiah(R.rp)}</b><br><span style="color:var(--muted);font-size:13px">estimasi total</span></div></div>`;
+    if(ent.length) html+=`<div class="rk-grp"><div class="t">Belanja di kasir</div>`+
+      ent.map(([k,a])=>`<div class="combo"><span>${esc(k)} <b>×${a.q}</b></span><span>${a.rp?rupiah(a.rp):'-'}</span></div>`).join('')+`</div>`;
+    if(R.over.length) html+=`<div class="warn">Melebihi budget: ${esc(R.over.join(', '))}</div>`;
+    box.innerHTML=html; return;
+  }
   const {total,items,showRekap,list}=computeRekap(); const h=Number(s.harga)||0;
   let html=`<div class="rekap-total"><div>${esc(MENUS[s.menu].label)}<br><span style="color:var(--muted);font-size:13px">${list.length} orang</span></div>
     <div style="text-align:right"><b>${total}</b> porsi${h?`<br><span style="color:var(--muted);font-size:13px">${rupiah(h*total)}</span>`:''}</div></div>`;
@@ -496,13 +594,50 @@ $('addRow').addEventListener('click',()=>{
   $('rows').querySelector(`.row[data-id="${id}"] input[data-f="nama"]`)?.focus();
 });
 $('rows').addEventListener('input', e=>{
-  const f=e.target.dataset.f; if(!f) return;
-  const id=e.target.closest('.row').dataset.id;
-  editRow(id, {[f]:e.target.value}, {render:false, delay:900});
+  const t=e.target, rowEl=t.closest('.row'); if(!rowEl) return;
+  const id=rowEl.dataset.id;
+  if(t.dataset.cp!==undefined || t.dataset.cn!==undefined){        // harga / nama item FamilyMart
+    const r=rows().find(x=>x.id===id); if(!r) return;
+    const c=cartOf(r), j=+(t.dataset.cp ?? t.dataset.cn); if(!c[j]) return;
+    if(t.dataset.cp!==undefined) c[j].p=Math.max(0, parseInt(t.value,10)||0); else c[j].n=t.value;
+    editRow(id, {opts:{cart:JSON.stringify(c)}}, {render:false, delay:900});
+    const nr=rows().find(x=>x.id===id), bw=rowEl.querySelector('.bwrap');
+    if(nr && bw) bw.innerHTML=budgetHTML(nr, session().menu);
+    return;
+  }
+  const f=t.dataset.f; if(!f) return;
+  editRow(id, {[f]:t.value}, {render:false, delay:900});
+});
+$('rows').addEventListener('change', e=>{
+  const s=e.target; if(!s.matches('select[data-cadd]')) return;
+  const v=s.value; s.value=''; if(!v) return;
+  const rowEl=s.closest('.row'), id=rowEl.dataset.id, r=rows().find(x=>x.id===id), m=MENUS[session().menu];
+  if(!r || !m?.mix) return;
+  const c=cartOf(r);
+  if(v==='x') c.push({n:'',p:0,q:1,c:1});
+  else {
+    const [ci,ii]=v.split('-').map(Number), it=m.catalog[ci]?.[1]?.[ii]; if(!it) return;
+    const ex=c.find(l=>!l.c && l.n===it[0]);
+    if(ex) ex.q=(+ex.q||1)+1; else c.push({n:it[0], p:it[1], q:1});
+  }
+  const cart=JSON.stringify(c);
+  s.blur();
+  editRow(id, {opts:{cart}});
+  if(cartTotal({opts:{cart}})>m.budget) toast('Melebihi budget '+rupiah(m.budget)+' per orang');
+  if(v==='x') $('rows').querySelector(`.row[data-id="${id}"] [data-cn="${c.length-1}"]`)?.focus();
 });
 $('rows').addEventListener('click', e=>{
   const rowEl=e.target.closest('.row'); const b=e.target.closest('button'); if(!rowEl||!b) return;
   const id=rowEl.dataset.id, r=rows().find(x=>x.id===id); if(!r) return;
+  if(b.dataset.cq){
+    const c=cartOf(r), j=+b.dataset.j; if(!c[j]) return;
+    c[j].q=Math.max(1,(+c[j].q||1)+(+b.dataset.cq));
+    editRow(id, {opts:{cart:JSON.stringify(c)}}); return;
+  }
+  if(b.dataset.cdel!==undefined){
+    const c=cartOf(r); c.splice(+b.dataset.cdel,1);
+    editRow(id, {opts:{cart:JSON.stringify(c)}}); return;
+  }
   if(b.dataset.item){ if(itemOf(session().menu,r.opts).key!==b.dataset.item) editRow(id, {opts:defaultOpts(session().menu, b.dataset.item)}); }
   else if(b.dataset.g) editRow(id, {opts:{[b.dataset.g]:b.dataset.c}});
   else if(b.dataset.act==='plus') editRow(id, {qty:(+r.qty||1)+1});
@@ -521,12 +656,26 @@ async function ready(){
   // baris tanpa nama diabaikan di PDF/teks
   try{ await flushAll(); await poll(); }catch(e){}
   if(unsavedCount() && Api.remote && !confirm('Sebagian pesanan belum tersimpan ke server (koneksi bermasalah). Tetap buat PDF dari data di layar ini?')) return false;
+  if(isMix(s.menu)){
+    const R=computeRekap();
+    if(R.over.length && !confirm(`${R.over.length} orang melebihi budget ${rupiah(MENUS[s.menu].budget)} (${R.over.join(', ')}). Tetap lanjut?`)) return false;
+  }
   return true;
 }
 
 /* ================= Teks WA ================= */
 function buildText(){
   const s=session(), m=MENUS[s.menu]; const {total,items,showRekap,list}=computeRekap();
+  if(m.mix){
+    const R=computeRekap();
+    let t=`*Pesanan Makan Lembur — Cowema Studio*\n${tglIndo(curDate)}\nMenu: *${m.label}* — ${R.list.length} orang · ${rupiah(R.rp)}\n(maks ${rupiah(m.budget)}/orang)\n\n`;
+    R.list.forEach((r,i)=>{ const tt=cartTotal(r);
+      t+=`${i+1}. ${r.nama} — ${detail(r)} (${rupiah(tt)})${tt>m.budget?' ⚠️ lebih budget':''}${r.note?` — ${r.note}`:''}\n`; });
+    const ent=Object.entries(R.agg);
+    if(ent.length){ t+='\nBelanja di kasir:\n'; ent.forEach(([k,a])=>{ t+=`• ${k} ×${a.q}\n`; }); }
+    if(s.pemesan) t+=`\nKoordinator: ${s.pemesan}`;
+    return t;
+  }
   let t=`*Pesanan Makan Lembur — Cowema Studio*\n${tglIndo(curDate)}\nMenu: *${m.label}* — ${total} porsi\n\n`;
   list.forEach((r,i)=>{ t+=`${i+1}. ${r.nama} — ${detail(r)} (${r.qty})${r.note?` — ${r.note}`:''}\n`; });
   if(showRekap){
@@ -552,7 +701,8 @@ function buildPDF(){
   const { jsPDF } = window.jspdf;
   const doc=new jsPDF({unit:'mm',format:'a4'});
   const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), M=15;
-  const s=session(), m=MENUS[s.menu]; const {total,items,showRekap,list}=computeRekap(); const h=Number(s.harga)||0;
+  const s=session(), m=MENUS[s.menu]; const R=computeRekap(); const {total,items,showRekap,list}=R; const h=Number(s.harga)||0;
+  const mix=!!m.mix;
   const INK=[47,42,36], MUTED=[122,113,102], SOFT=[241,232,218];
 
   doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(...INK);
@@ -560,7 +710,8 @@ function buildPDF(){
   doc.setDrawColor(...INK); doc.setLineWidth(0.6); doc.line(M,25,W-M,25);
 
   const info=[['Tanggal', tglIndo(curDate)],['Menu', m.label],
-    ['Total', `${total} porsi · ${list.length} orang`+(h?` · ${rupiah(h*total)}`:'')],
+    ['Total', mix ? `${list.length} orang · ${rupiah(R.rp)} (maks ${rupiah(m.budget)}/orang)`
+                  : `${total} porsi · ${list.length} orang`+(h?` · ${rupiah(h*total)}`:'')],
     ['Koordinator', s.pemesan||'-']];
   if(s.ket) info.push(['Keterangan', s.ket]);
   doc.autoTable({ startY:29, body:info, theme:'plain', margin:{left:M,right:M},
@@ -568,17 +719,28 @@ function buildPDF(){
     columnStyles:{0:{cellWidth:30, textColor:MUTED}, 1:{fontStyle:'bold'}} });
 
   doc.autoTable({ startY:doc.lastAutoTable.finalY+5,
-    head:[['No','Nama','Pesanan','Porsi','Catatan']],
-    body:list.map((r,i)=>[i+1, r.nama, detail(r), r.qty, r.note||'']),
+    head:[['No','Nama','Pesanan', mix?'Total':'Porsi','Catatan']],
+    body:list.map((r,i)=>{
+      if(!mix) return [i+1, r.nama, detail(r), r.qty, r.note||''];
+      const tt=cartTotal(r), over=tt>m.budget;
+      return [i+1, r.nama, detail(r), {content:rupiah(tt)+(over?' !':''), styles:over?{textColor:[180,71,58]}:{}}, r.note||''];
+    }),
     margin:{left:M,right:M,bottom:32},
     styles:{fontSize:10, cellPadding:2.4, textColor:INK, lineColor:[227,221,210], lineWidth:0.2},
     headStyles:{fillColor:INK, textColor:255, fontStyle:'bold'},
     alternateRowStyles:{fillColor:[252,251,248]},
-    columnStyles:{0:{cellWidth:11,halign:'center'},3:{cellWidth:15,halign:'center',fontStyle:'bold'},4:{cellWidth:40}},
-    foot:[[{content:'TOTAL',colSpan:3,styles:{halign:'right'}},{content:String(total),styles:{halign:'center'}},'']],
+    columnStyles:{0:{cellWidth:11,halign:'center'},3:{cellWidth:mix?26:15,halign:'center',fontStyle:'bold'},4:{cellWidth:mix?34:40}},
+    foot:[[{content:'TOTAL',colSpan:3,styles:{halign:'right'}},{content:mix?rupiah(R.rp):String(total),styles:{halign:'center'}},'']],
     footStyles:{fillColor:SOFT, textColor:INK, fontStyle:'bold'} });
 
-  if(showRekap){
+  if(mix && Object.keys(R.agg).length){
+    doc.autoTable({ startY:doc.lastAutoTable.finalY+7, head:[['Belanja di kasir','Qty','Subtotal']],
+      body:Object.entries(R.agg).map(([k,a])=>[k, a.q, a.rp?rupiah(a.rp):'-']),
+      margin:{left:M,right:M,bottom:32}, tableWidth:130,
+      styles:{fontSize:9.5, cellPadding:2, textColor:INK, lineColor:[227,221,210], lineWidth:0.2},
+      headStyles:{fillColor:SOFT, textColor:INK, fontStyle:'bold'},
+      columnStyles:{1:{cellWidth:16,halign:'center',fontStyle:'bold'},2:{cellWidth:30,halign:'right'}} });
+  } else if(showRekap){
     const rk=[];
     items.forEach(it=>{
       const ks=Object.keys(it.counts);
